@@ -1,0 +1,213 @@
+{
+  "title": "尺屿纸艺·折页短单压机班次排程",
+  "subtitle": "制版员按班次分钟换模、走台、交样，逾时单交下一班处理。",
+  "team": "尺屿纸艺的 8 人打样组共用一台手压机，短单在同一班次交样",
+  "workflow": "打样员登记纸材试折和夹具试条，制版员按交样时限、压次预算及换模耗时调度单工位。",
+  "pain_points": [
+    "近似纸厚的折页可能因槽宽和回弹不符而卡页。",
+    "工位同时消耗当班分钟和每套夹具的压次余额。"
+  ],
+  "upstream": "试折轮廓、夹具压次余额和短单交样时限",
+  "downstream": "制版员按班次分钟换模、走台、交样，逾时单交下一班处理。",
+  "labels": {
+    "datasets": "试折轮廓与短单工票",
+    "runs": "单压机班次计划",
+    "results": "交样可行性",
+    "handoff": "换模与走台班次表",
+    "input": "压机工票",
+    "action": "编排压机班次"
+  },
+  "algorithm": "Affinity Propagation 消息传递聚类与单工位排产",
+  "method": "按机械允差标准化五个截面量，以负平方距离迭代消息，选择真实试条作代表。在同族且满足逐列允差的候选夹具中对照剩余压次和交样时限。任务按业务优先级和时限进入单机序列，换模占用对应夹具的调机分钟，续用夹具免调机。每压次两分钟。运行重新规划本班；消息传递未收敛时停止签发。",
+  "seed_name": "尺屿纸艺_crease-press-board_2026-11-29.csv",
+  "scenario": [
+    "导入 尺屿纸艺_crease-press-board_2026-11-29.csv，核对历史试条、夹具余次与短单交样时限。",
+    "运行消息传递计划，检查连续走台免换模和预留压次。",
+    "回看逾时、压次不足与独立试压的未排单项，签发本班工票。"
+  ],
+  "columns": [
+    {
+      "key": "sample_id",
+      "label": "记录编号",
+      "type": "text",
+      "choices": null,
+      "optional": false
+    },
+    {
+      "key": "split",
+      "label": "用途",
+      "type": "text",
+      "choices": [
+        "历史试条",
+        "夹具",
+        "待排单"
+      ],
+      "optional": false
+    },
+    {
+      "key": "thickness",
+      "label": "纸叠厚度 mm",
+      "type": "number",
+      "min": 0.1,
+      "max": 3,
+      "optional": false
+    },
+    {
+      "key": "channel",
+      "label": "槽宽 mm",
+      "type": "number",
+      "min": 0.2,
+      "max": 8,
+      "optional": false
+    },
+    {
+      "key": "depth",
+      "label": "压线深度 mm",
+      "type": "number",
+      "min": 0.05,
+      "max": 2,
+      "optional": false
+    },
+    {
+      "key": "rebound",
+      "label": "折后回弹 °",
+      "type": "number",
+      "min": 1,
+      "max": 65,
+      "optional": false
+    },
+    {
+      "key": "offset",
+      "label": "折脊偏移 mm",
+      "type": "number",
+      "min": 0,
+      "max": 2,
+      "optional": false
+    },
+    {
+      "key": "presses",
+      "label": "夹具压次余额或短单压次",
+      "type": "number",
+      "min": 1,
+      "max": 60,
+      "optional": true
+    },
+    {
+      "key": "priority",
+      "label": "短单优先级",
+      "type": "number",
+      "min": 1,
+      "max": 5,
+      "optional": true
+    },
+    {
+      "key": "setup",
+      "label": "换模分钟，仅夹具行",
+      "type": "number",
+      "min": 1,
+      "max": 30,
+      "optional": true
+    },
+    {
+      "key": "due",
+      "label": "班次内交样分钟，仅短单行",
+      "type": "number",
+      "min": 2,
+      "max": 120,
+      "optional": true
+    }
+  ],
+  "parameter": {
+    "key": "preference_quantile",
+    "label": "代表偏好分位",
+    "default": 0.52,
+    "min": 0.2,
+    "max": 0.8,
+    "step": 0.02,
+    "description": "较高偏好倾向保留更多分族。"
+  },
+  "result_columns": [
+    {
+      "key": "sample_id",
+      "label": "记录编号"
+    },
+    {
+      "key": "exemplar",
+      "label": "代表轮廓"
+    },
+    {
+      "key": "fixture",
+      "label": "班次夹具"
+    },
+    {
+      "key": "presses",
+      "label": "短单压次"
+    },
+    {
+      "key": "due",
+      "label": "交样时限"
+    },
+    {
+      "key": "start",
+      "label": "压机开始分钟"
+    },
+    {
+      "key": "finish",
+      "label": "压机结束分钟"
+    },
+    {
+      "key": "setup",
+      "label": "占用换模分钟"
+    },
+    {
+      "key": "decision",
+      "label": "排程决定"
+    }
+  ],
+  "chart": {
+    "key": "presses",
+    "label": "短单压次"
+  },
+  "verification": {
+    "path": "/api/domain/crease-press-board/{run_id}",
+    "assertions": [
+      {
+        "sample_id": "CY-P01",
+        "key": "fixture",
+        "value": "CY-F01"
+      },
+      {
+        "sample_id": "CY-P02",
+        "key": "finish",
+        "min": 22,
+        "max": 22
+      },
+      {
+        "sample_id": "CY-P03",
+        "key": "decision",
+        "value": "压次不足"
+      },
+      {
+        "sample_id": "CY-P04",
+        "key": "fixture",
+        "value": "CY-F02"
+      },
+      {
+        "sample_id": "CY-P05",
+        "key": "decision",
+        "value": "独立试压"
+      },
+      {
+        "sample_id": "CY-P06",
+        "key": "decision",
+        "value": "交样超时"
+      },
+      {
+        "sample_id": "CY-P07",
+        "key": "finish",
+        "min": 49,
+        "max": 49
+      }
+    ]
+  }
+}
