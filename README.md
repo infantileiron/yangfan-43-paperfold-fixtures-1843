@@ -19,7 +19,8 @@
 | 单压机班次计划 | `POST /api/runs` 提交异步计算，`GET /api/runs/{id}` 读取状态、结果和指标 |
 | 交样可行性 | `GET /api/domain/crease-press-board/{run_id}` 提供下游结构化数据，`GET /api/runs/{id}/csv` 导出明细 |
 | 换模与走台班次表 | `POST /api/runs/{id}/review` 复核签发，`GET /api/runs/{id}/handoff.csv` 导出已签发项目 |
-| 审计 | `GET /api/audit` 读取导入、计算、签发、退回记录 |
+| 批次留验选参与模型版本 | `POST /api/family/selection-jobs` 实测配对逐批留验选参、`POST /api/family/selection-jobs/{id}/retry` 失败重试；`GET/POST /api/family/pairs` 实测配对；`GET /api/family/batches`、`POST /api/family/batches/{batch_id}/seal` 纸批封存；`GET /api/family/model-versions`、`/active`、`POST /api/family/model-versions/{id}/promote` 复验换版 |
+| 审计 | `GET /api/audit` 读取导入、计算、签发、退回、选参与换版记录 |
 
 ## 模型与输入
 
@@ -44,6 +45,19 @@
 运行参数 `preference_quantile` 默认 0.52，范围 0.2–0.8。较高偏好倾向保留更多分族。
 
 数据不足或输入口径不成立时，任务返回 `failed` 及诊断信息。演示使用固定种子；可用数据版本 SHA-256、运行参数与依赖版本复现。
+
+## 批次留验选参与模型版本
+
+同批纸的试条轮廓过近，把试条打散做随机验证会高估分族准度。选参因此按纸批做**逐批留验**：每个候选偏好分位（默认 0.20–0.80、步长 0.02）轮流留出一整批纸批，该批全部记录不参加当次拟合，留出样本按标准化平方距离锚到训练折的族代表。
+
+- **实测配对**通过 `POST /api/family/pairs` 登记（或随选参单内联提交）：`kind=card_page` 为卡页对（已知不可同族的安全负配对），普通配对用 `expected_same` 给出实测关系；新实测重复登记按最新值照收。
+- **选参规则**：任一候选在任一留验折把卡页对判成同族，该参数立即淘汰；其余候选按正确认出实测配对数最多中选，平分取更小偏好分位（与网格传入顺序无关）。报告含每个候选的逐对判定、折训练范围与计分。
+- **纸批口径**：CSV 可在 11 个固定列后追加可选扩展列 `batch_id`（纸批编号）；`POST /api/family/batches/{batch_id}/seal` 封存的纸批不参与拟合与选参。
+- **重试与计分**：选参单创建时冻结起算时已齐纸批、封存状态与配对快照；`POST /api/family/selection-jobs/{id}/retry` 沿用该快照重试，不读取此后新到的纸批。计分台账以（选参单、参数、配对）唯一键覆盖，重试不重复计分。
+- **换版**：选参成功自动生成候选模型版本（含全量已齐未封存纸批拟合出的真实试条代表）。`POST /api/family/model-versions/{id}/promote` 用同一留验口径复验：卡页对零误并才把旧生效版退役、候选置为 active；复验不过则候选标记 rejected 并保留旧版，接口返回 `promoted:false` 与原因。
+- **排队锁版**：`POST /api/runs` 省略 `parameter` 时在排队瞬间锁定当前 active 版本（也可用 `model_version_id` 显式锁定任意已登记版本，含已退役版本）；执行时按该版代表锚定分族（代表不在本数据中则按锁定参数实时消息传递），结果 `model_version` 记录版本、参数与锚定方式。班次接单与既有复核、导出流程不变。
+
+业务规则的纯逻辑在 `backend/src/business/selection.py`（门面 `family_selection.py`、`batch_validation.py`，换版判定 `versioning.py`），持久化与接口在 `src/models/family.py`、`src/services/{family_batches,selection_jobs,model_versions}.py`、`src/routes/family.py`。`backend/tests/` 下的回归测试可用 `python -m pytest tests -q` 运行（SQLite 临时库，无需 Postgres/Redis）。
 
 ## 启动
 

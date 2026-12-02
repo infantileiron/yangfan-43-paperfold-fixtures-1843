@@ -44,7 +44,7 @@ def save_in(db, name, rows, author, audit=True):
 
 def ingest(name, contents, author):
     try:
-        rows = parse_csv(contents, PROFILE["columns"])
+        rows = parse_csv(contents, PROFILE["columns"], PROFILE.get("extension_columns", []))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     with Session.begin() as db:

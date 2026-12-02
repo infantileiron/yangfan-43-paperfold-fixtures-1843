@@ -15,7 +15,10 @@ def dataset_details(dataset_id):
 def dataset_csv(dataset_id):
     with Session() as db:
         dataset = datasets.require(db, dataset_id)
-        contents = render_csv(dataset.rows, [field["key"] for field in PROFILE["columns"]])
+        canonical_keys = [field["key"] for field in PROFILE["columns"]]
+        extension_keys = [field["key"] for field in PROFILE.get("extension_columns", [])]
+        extra_keys = [key for key in extension_keys if any(key in row for row in dataset.rows)]
+        contents = render_csv(dataset.rows, canonical_keys + extra_keys)
         return Response(contents, media_type="text/csv", headers={
             "Content-Disposition": f'attachment; filename="{dataset_id}-input.csv"',
         })

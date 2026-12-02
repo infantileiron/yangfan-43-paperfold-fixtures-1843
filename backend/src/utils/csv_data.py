@@ -5,12 +5,21 @@ import json
 import math
 
 
-def parse_csv(contents, columns):
+def parse_csv(contents, columns, extra_columns=()):
     keys = [field["key"] for field in columns]
+    extra_fields = list(extra_columns or ())
+    extra_keys = [field["key"] for field in extra_fields]
     try:
-        reader = csv.DictReader(io.StringIO(contents.lstrip("\ufeff"), newline=""), strict=True)
-        if reader.fieldnames != keys:
+        reader = csv.DictReader(io.StringIO(contents.lstrip("﻿"), newline=""), strict=True)
+        fieldnames = list(reader.fieldnames or [])
+        if len(set(fieldnames)) != len(fieldnames):
+            raise ValueError("CSV 表头存在重复列名。")
+        if fieldnames[: len(keys)] != keys:
             raise ValueError(f"CSV 表头应按此顺序填写：{', '.join(keys)}")
+        unknown = [name for name in fieldnames[len(keys):] if name not in extra_keys]
+        if unknown:
+            raise ValueError(f"CSV 包含未登记的扩展列：{', '.join(unknown)}。允许的扩展列：{', '.join(extra_keys) or '无'}。")
+        active_fields = [field for field in columns + extra_fields if field["key"] in fieldnames]
         rows = []
         seen = set()
         for line, record in enumerate(reader, start=2):
@@ -18,7 +27,10 @@ def parse_csv(contents, columns):
                 raise ValueError("每份数据最多 5,000 条。")
             if None in record or None in record.values():
                 raise ValueError(f"第 {line} 行列数与表头不符。")
-            converted = {field["key"]: coerce(record[field["key"]].strip(), field, line) for field in columns}
+            converted = {}
+            for field in active_fields:
+                raw = record.get(field["key"])
+                converted[field["key"]] = coerce(raw.strip() if raw is not None else "", field, line)
             sample = converted["sample_id"]
             if sample in seen:
                 raise ValueError(f"第 {line} 行样本编号重复：{sample}")
@@ -38,8 +50,9 @@ def coerce(value, field, line):
             return None
         raise ValueError(f"{label}不能为空。")
     if field["type"] == "text":
-        if len(value) > 120:
-            raise ValueError(f"{label}最多 120 字符。")
+        max_length = field.get("max_length", 120)
+        if len(value) > max_length:
+            raise ValueError(f"{label}最多 {max_length} 字符。")
         if field.get("choices") and value not in field["choices"]:
             raise ValueError(f"{label}应为 {' / '.join(field['choices'])}。")
         return value

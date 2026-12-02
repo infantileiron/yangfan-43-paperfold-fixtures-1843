@@ -23,7 +23,10 @@ class Import(Request):
 class RunRequest(Request):
     dataset_id: Annotated[str, StringConstraints(min_length=36, max_length=36)]
     label: Name
-    parameter: FiniteFloat
+    # 旧口径：分析员直接给偏好分位；新口径：省略参数时在排队瞬间锁定当前生效模型版本，
+    # 也可显式传 model_version_id 指定某个已登记版本（含已被换版退役、但此前已排队的版本）。
+    parameter: FiniteFloat | None = None
+    model_version_id: Annotated[str, StringConstraints(min_length=36, max_length=36)] | None = None
 
 
 class ReviewRequest(Request):

@@ -117,6 +117,34 @@
       "optional": true
     }
   ],
+  "extension_columns": [
+    {
+      "key": "batch_id",
+      "label": "纸批编号（可选扩展列，同批试条共用）",
+      "type": "text",
+      "max_length": 64,
+      "optional": true
+    }
+  ],
+  "family_selection": {
+    "module": "src.business.selection",
+    "rule": "同批试条不打散验证；逐批留验，留出整批不参加当次拟合；卡页对判同族即淘汰候选参数；余下选正确认出实测配对最多者，平分取更小偏好分位。",
+    "sealed_batches_excluded": true,
+    "retry_snapshot": "选参失败重试沿用起算时已齐纸批与配对快照，计分台账按（选参单,参数,配对）唯一键覆盖，不重复计分。",
+    "version_gate": "候选版本复验卡页对零误并才换版；换版失败保留旧版。",
+    "queue_pin": "排队提交计算单时定下模型版本，分族结果按该版代表计算；已排队单不受后续换版影响。",
+    "endpoints": [
+      "GET /api/family/batches?dataset_id=",
+      "POST /api/family/batches/{batch_id}/seal",
+      "POST /api/family/pairs",
+      "POST /api/family/selection-jobs",
+      "GET /api/family/selection-jobs/{id}",
+      "POST /api/family/selection-jobs/{id}/retry",
+      "GET /api/family/model-versions",
+      "GET /api/family/model-versions/active",
+      "POST /api/family/model-versions/{id}/promote"
+    ]
+  },
   "parameter": {
     "key": "preference_quantile",
     "label": "代表偏好分位",

@@ -14,6 +14,8 @@ from src.middlewares.throttle import login_limit
 from src.models.dataset import Dataset
 from src.routes import auth, workspace
 from src.routes.dependencies import current_account
+from src.routes.family import router as family_router
+from src.services import model_versions
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +23,8 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app):
     migrate(engine)
+    with Session.begin() as db:
+        model_versions.ensure_baseline(db)
     if SEED_DEMO:
         try:
             seed()
@@ -34,6 +38,7 @@ app.middleware("http")(login_limit)
 app.middleware("http")(add_headers)
 app.include_router(auth.router, prefix="/api")
 app.include_router(workspace.router, prefix="/api")
+app.include_router(family_router, prefix="/api")
 app.include_router(domain_router, prefix="/api", dependencies=[Depends(current_account)])
 
 
